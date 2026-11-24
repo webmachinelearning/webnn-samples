@@ -43,6 +43,20 @@ const inputOptions = {
 
 const disabledSelectors = ['#tabs > li', '.btn'];
 
+/**
+ * Select a data type for deviceType, and enable only the data type buttons
+ * the device supports. The float16 models use float16 graph inputs/outputs
+ * directly, and this sample prefers float16 on every device.
+ * @param {String} requestedDataType optional data type to prefer instead.
+ * @return {!Promise<?String>} the data type, or null if none is supported.
+ */
+function selectDataType(requestedDataType = null) {
+  return utils.selectDataTypeForDevice(deviceType, {
+    nativeFloat16IO: true,
+    preferredDataType: requestedDataType || 'float16',
+  });
+}
+
 $(document).ready(async () => {
   $('.icdisplay').hide();
   if (await utils.isWebNN()) {
@@ -91,11 +105,19 @@ async function startFromUrlParams() {
   resolutionType = resolution;
   inputOptions.inputResolution =
       resolution === 'general' ? [256, 256] : [256, 144];
-  if (type) dataType = type;
-  for (const id of [deviceType, resolutionType, dataType]) {
+  for (const id of [deviceType, resolutionType]) {
     $(`#${id}`).prop('checked', true).parent().addClass('active')
         .siblings().removeClass('active');
   }
+  // Apply the same data type rules and button states as a device click,
+  // preferring the requested data type if the device offers it.
+  const supportedDataType = await selectDataType(type);
+  if (!supportedDataType) return true;
+  if (type && type !== supportedDataType) {
+    ui.addAlert(`Ignore the url param: 'dataType', '${type}' is not ` +
+        `offered on WebNN (${deviceType.toUpperCase()}).`);
+  }
+  dataType = supportedDataType;
   // Rebuild the model in case a click during the wait above built another one.
   modelChanged = true;
   if (input === 'camera') {
@@ -107,12 +129,16 @@ async function startFromUrlParams() {
   return true;
 }
 
-$('#backendBtns .btn').on('change', async (e) => {
+$('#backendBtns .btn').on('change', ui.disableWhilePending(async (e) => {
   modelChanged = true;
   if (inputType === 'camera') utils.stopCameraStream(rafReq, stream);
   deviceType = $(e.target).attr('id');
+  // Select the device's preferred data type and disable unsupported ones.
+  const supportedDataType = await selectDataType();
+  if (!supportedDataType) return;
+  dataType = supportedDataType;
   await main();
-});
+}, disabledSelectors));
 
 $('#dataTypeBtns .btn').on('change', async (e) => {
   modelChanged = true;

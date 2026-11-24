@@ -2,7 +2,7 @@
 import * as utils from '../common/utils.js';
 import {LeNet} from './lenet.js';
 import {Pen} from './pen.js';
-import {addAlert, resetGraphDevices} from '../common/ui.js';
+import {addAlert, disableWhilePending, resetGraphDevices} from '../common/ui.js';
 
 const buildTimeElement = document.getElementById('buildTime');
 const inferenceTimeElement = document.getElementById('inferenceTime');
@@ -19,6 +19,7 @@ const digitContext = digitCanvas.getContext('2d');
 const pen = new Pen(visualCanvas);
 let lenet;
 let numRuns;
+let dataType = 'float32';
 
 $(document).ready(async () => {
   if (!await utils.isWebNN()) {
@@ -37,7 +38,21 @@ function clearInferenceResult() {
   }
 }
 
-$('#backendBtns .btn').on('change', async () => {
+$('#backendBtns .btn').on('change', disableWhilePending(async () => {
+  // Don't let Predict run the previous device's graph meanwhile.
+  predictButton.setAttribute('disabled', true);
+  const deviceType = $('input[name="backend"]:checked').attr('id');
+  // Select the device's preferred data type and disable unsupported ones.
+  const supportedDataType = await utils.selectDataTypeForDevice(deviceType);
+  if (!supportedDataType) return;
+  dataType = supportedDataType;
+  await main();
+}, ['#backendBtns .btn', '#dataTypeBtns .btn']));
+
+$('#dataTypeBtns .btn').on('change', async (e) => {
+  dataType = $(e.target).attr('id');
+  // Wait until a backend is selected.
+  if ($('input[name="backend"]:checked').length === 0) return;
   await main();
 });
 
@@ -74,14 +89,13 @@ async function main() {
   resetGraphDevices();
   predictButton.setAttribute('disabled', true);
   clearInferenceResult();
-  const [backend, deviceType] =
-      $('input[name="backend"]:checked').attr('id').split('_');
-  console.log(`${backend} ${deviceType}`);
+  const deviceType = $('input[name="backend"]:checked').attr('id');
+  console.log(`deviceType: ${deviceType}, dataType: ${dataType}`);
   drawNextDigitFromMnist();
   const weightUrl = utils.weightsOrigin() +
     '/test-data/models/lenet_nchw/weights/lenet.bin';
   const layout = deviceType === 'cpu' ? 'nhwc' : 'nchw';
-  lenet = new LeNet(weightUrl, layout);
+  lenet = new LeNet(weightUrl, layout, dataType);
   const [localNumRuns, powerPreference] = utils.getUrlParams();
   numRuns = localNumRuns;
   try {
