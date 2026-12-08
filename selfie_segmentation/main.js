@@ -18,6 +18,9 @@ let netInstance;
 let loadTime = 0;
 let buildTime = 0;
 let computeTime = 0;
+const P90_WINDOW_MS = 30000;
+let p90WindowStart = 0;
+let p90WindowTimes = [];
 let outputBuffer;
 let modelChanged = false;
 let backgroundImageSource = document.getElementById('00-img');
@@ -197,6 +200,18 @@ async function renderCamStream() {
   console.log(`  done in ${computeTime.toFixed(2)} ms.`);
 
   showPerfResult();
+  p90WindowTimes.push(computeTime);
+  if (performance.now() - p90WindowStart >= P90_WINDOW_MS) {
+    const p90 = utils.getPercentileValue(p90WindowTimes, 90);
+    const median = utils.getMedianValue(p90WindowTimes);
+    console.log(`  Median / P90 inference time (past ` +
+        `${P90_WINDOW_MS / 1000}s): ${median.toFixed(2)} / ` +
+        `${p90.toFixed(2)} ms`);
+    showCameraMedian(median);
+    showP90(p90, p90WindowTimes.length);
+    p90WindowTimes = [];
+    p90WindowStart = performance.now();
+  }
   await drawOutput(outputBuffer, inputCanvas);
   $('#fps').text(`${(1000 / computeTime).toFixed(0)} FPS`);
   rafReq = requestAnimationFrame(renderCamStream);
@@ -233,6 +248,45 @@ function showPerfResult(medianComputeTime = undefined) {
   } else {
     $('#computeLabel').html('Inference time:');
     $('#computeTime').html(`${computeTime.toFixed(2)} ms`);
+  }
+}
+
+/**
+ * Shows the median inference time of the last finished camera window, or a
+ * pending state when no window has finished yet.
+ * @param {number=} median
+ */
+function showCameraMedian(median = undefined) {
+  $('#medianItem').show();
+  if (median === undefined) {
+    $('#medianLabel').html(
+        `Median inference time (per ${P90_WINDOW_MS / 1000}s):`);
+    $('#medianTime').html('collecting...');
+  } else {
+    $('#medianLabel').html(
+        `Median inference time (past ${P90_WINDOW_MS / 1000}s):`);
+    $('#medianTime').html(`${median.toFixed(2)} ms`);
+  }
+}
+
+/**
+ * Shows the P90 inference time; without a value, shows a pending state for
+ * the camera window that has not finished yet.
+ * @param {number=} p90
+ * @param {number=} samples
+ */
+function showP90(p90 = undefined, samples = undefined) {
+  $('#p90Item').show();
+  if (p90 === undefined) {
+    $('#p90Label').html(`P90 inference time (per ${P90_WINDOW_MS / 1000}s):`);
+    $('#p90Time').html('collecting...');
+  } else {
+    const suffix = samples ? ` (${samples} frames)` : '';
+    $('#p90Label').html(
+        inputType === 'camera' ?
+        `P90 inference time (past ${P90_WINDOW_MS / 1000}s):` :
+        'P90 inference time:');
+    $('#p90Time').html(`${p90.toFixed(2)} ms${suffix}`);
   }
 }
 
@@ -281,6 +335,7 @@ export async function main() {
       console.log('- Computing... ');
       const computeTimeArray = [];
       let medianComputeTime;
+      let p90ComputeTime;
 
       // Do warm up
       outputBuffer = await netInstance.compute(inputBuffer);
@@ -298,6 +353,9 @@ export async function main() {
         medianComputeTime = utils.getMedianValue(computeTimeArray);
         console.log(
             `  median compute time: ${medianComputeTime.toFixed(2)} ms`);
+        p90ComputeTime = utils.getPercentileValue(computeTimeArray, 90);
+        console.log(
+            `  P90 compute time: ${p90ComputeTime.toFixed(2)} ms`);
       }
       console.log('output: ', outputBuffer);
       await ui.showProgressComponent('done', 'done', 'done');
@@ -305,7 +363,17 @@ export async function main() {
       ui.readyShowResultComponents();
       await drawOutput(outputBuffer, imgElement);
       showPerfResult(medianComputeTime);
+      $('#medianItem').hide();
+      if (p90ComputeTime !== undefined) {
+        showP90(p90ComputeTime);
+      } else {
+        $('#p90Item').hide();
+      }
     } else if (inputType === 'camera') {
+      p90WindowStart = performance.now();
+      p90WindowTimes = [];
+      showCameraMedian();
+      showP90();
       stream = await utils.getMediaStream({
         width: inputOptions.inputResolution[0],
         height: inputOptions.inputResolution[1],
