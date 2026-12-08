@@ -273,6 +273,12 @@ export function getMedianValue(array) {
       (array[array.length / 2 - 1] + array[array.length / 2]) / 2;
 }
 
+// Get the nearest-rank percentile (p in (0, 100]) from an array of Number
+export function getPercentileValue(array, p) {
+  const sorted = [...array].sort((a, b) => a - b);
+  return sorted[Math.max(0, Math.ceil(sorted.length * p / 100) - 1)];
+}
+
 // Get url params
 export function getUrlParams() {
   const params = new URLSearchParams(location.search);
