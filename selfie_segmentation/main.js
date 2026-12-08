@@ -203,8 +203,11 @@ async function renderCamStream() {
   p90WindowTimes.push(computeTime);
   if (performance.now() - p90WindowStart >= P90_WINDOW_MS) {
     const p90 = utils.getPercentileValue(p90WindowTimes, 90);
-    console.log(`  P90 inference time (past ${P90_WINDOW_MS / 1000}s): ` +
+    const median = utils.getMedianValue(p90WindowTimes);
+    console.log(`  Median / P90 inference time (past ` +
+        `${P90_WINDOW_MS / 1000}s): ${median.toFixed(2)} / ` +
         `${p90.toFixed(2)} ms`);
+    showCameraMedian(median);
     showP90(p90, p90WindowTimes.length);
     p90WindowTimes = [];
     p90WindowStart = performance.now();
@@ -245,6 +248,24 @@ function showPerfResult(medianComputeTime = undefined) {
   } else {
     $('#computeLabel').html('Inference time:');
     $('#computeTime').html(`${computeTime.toFixed(2)} ms`);
+  }
+}
+
+/**
+ * Shows the median inference time of the last finished camera window, or a
+ * pending state when no window has finished yet.
+ * @param {number=} median
+ */
+function showCameraMedian(median = undefined) {
+  $('#medianItem').show();
+  if (median === undefined) {
+    $('#medianLabel').html(
+        `Median inference time (per ${P90_WINDOW_MS / 1000}s):`);
+    $('#medianTime').html('collecting...');
+  } else {
+    $('#medianLabel').html(
+        `Median inference time (past ${P90_WINDOW_MS / 1000}s):`);
+    $('#medianTime').html(`${median.toFixed(2)} ms`);
   }
 }
 
@@ -342,6 +363,7 @@ export async function main() {
       ui.readyShowResultComponents();
       await drawOutput(outputBuffer, imgElement);
       showPerfResult(medianComputeTime);
+      $('#medianItem').hide();
       if (p90ComputeTime !== undefined) {
         showP90(p90ComputeTime);
       } else {
@@ -350,6 +372,7 @@ export async function main() {
     } else if (inputType === 'camera') {
       p90WindowStart = performance.now();
       p90WindowTimes = [];
+      showCameraMedian();
       showP90();
       stream = await utils.getMediaStream({
         width: inputOptions.inputResolution[0],
