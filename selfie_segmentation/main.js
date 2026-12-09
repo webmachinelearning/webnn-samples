@@ -18,6 +18,12 @@ let netInstance;
 let loadTime = 0;
 let buildTime = 0;
 let computeTime = 0;
+let warmupTime = 0;
+let camWarmedUp = false;
+const FPS_WINDOW_MS = 1000;
+let fpsWindowStart = 0;
+let fpsFrames = 0;
+let fpsComputeSum = 0;
 const P90_WINDOW_MS = 30000;
 let p90WindowStart = 0;
 let p90WindowTimes = [];
@@ -191,6 +197,20 @@ async function renderCamStream() {
     inputBuffer = Float16Array.from(inputBuffer);
   }
 
+  if (!camWarmedUp) {
+    const warmupStart = performance.now();
+    await netInstance.compute(inputBuffer);
+    warmupTime = performance.now() - warmupStart;
+    console.log(`  warm-up done in ${warmupTime.toFixed(2)} ms.`);
+    $('#warmupTime').html(`${warmupTime.toFixed(2)} ms`);
+    camWarmedUp = true;
+    // Exclude camera startup and warm-up from the first window.
+    p90WindowStart = performance.now();
+    fpsWindowStart = p90WindowStart;
+    fpsFrames = 0;
+    fpsComputeSum = 0;
+  }
+
   const start = performance.now();
   outputBuffer = await netInstance.compute(inputBuffer);
   if (dataType == 'float16') {
@@ -213,7 +233,17 @@ async function renderCamStream() {
     p90WindowStart = performance.now();
   }
   await drawOutput(outputBuffer, inputCanvas);
-  $('#fps').text(`${(1000 / computeTime).toFixed(0)} FPS`);
+  fpsFrames++;
+  fpsComputeSum += computeTime;
+  const elapsed = performance.now() - fpsWindowStart;
+  if (elapsed >= FPS_WINDOW_MS) {
+    $('#fps').text(`${(fpsFrames * 1000 / elapsed).toFixed(0)} FPS`);
+    $('#computeFps').text(
+        `${(1000 / (fpsComputeSum / fpsFrames)).toFixed(0)} inference FPS`);
+    fpsWindowStart = performance.now();
+    fpsFrames = 0;
+    fpsComputeSum = 0;
+  }
   rafReq = requestAnimationFrame(renderCamStream);
 }
 
@@ -245,9 +275,14 @@ function showPerfResult(medianComputeTime = undefined) {
   if (medianComputeTime !== undefined) {
     $('#computeLabel').html('Median inference time:');
     $('#computeTime').html(`${medianComputeTime.toFixed(2)} ms`);
+    $('#computeItem').attr('title',
+        'Median compute() time over all measured runs, after warm-up.');
   } else {
     $('#computeLabel').html('Inference time:');
     $('#computeTime').html(`${computeTime.toFixed(2)} ms`);
+    $('#computeItem').attr('title',
+        'Duration of the latest compute() call only; excludes preprocessing ' +
+        'and rendering.');
   }
 }
 
@@ -281,7 +316,7 @@ function showP90(p90 = undefined, samples = undefined) {
     $('#p90Label').html(`P90 inference time (per ${P90_WINDOW_MS / 1000}s):`);
     $('#p90Time').html('collecting...');
   } else {
-    const suffix = samples ? ` (${samples} frames)` : '';
+    const suffix = samples ? ` (${samples} inferences)` : '';
     $('#p90Label').html(
         inputType === 'camera' ?
         `P90 inference time (past ${P90_WINDOW_MS / 1000}s):` :
@@ -338,7 +373,11 @@ export async function main() {
       let p90ComputeTime;
 
       // Do warm up
+      const warmupStart = performance.now();
       outputBuffer = await netInstance.compute(inputBuffer);
+      warmupTime = performance.now() - warmupStart;
+      console.log(`  warm-up time: ${warmupTime.toFixed(2)} ms`);
+      $('#warmupTime').html(`${warmupTime.toFixed(2)} ms`);
       if (dataType == 'float16') {
         outputBuffer = Float32Array.from(outputBuffer);
       }
@@ -360,6 +399,7 @@ export async function main() {
       console.log('output: ', outputBuffer);
       await ui.showProgressComponent('done', 'done', 'done');
       $('#fps').hide();
+      $('#computeFps').hide();
       ui.readyShowResultComponents();
       await drawOutput(outputBuffer, imgElement);
       showPerfResult(medianComputeTime);
@@ -370,7 +410,9 @@ export async function main() {
         $('#p90Item').hide();
       }
     } else if (inputType === 'camera') {
-      p90WindowStart = performance.now();
+      camWarmedUp = false;
+      $('#fps').text('-- FPS');
+      $('#computeFps').text('-- inference FPS');
       p90WindowTimes = [];
       showCameraMedian();
       showP90();
@@ -382,6 +424,7 @@ export async function main() {
       camElement.onloadedmediadata = await renderCamStream();
       await ui.showProgressComponent('done', 'done', 'done');
       $('#fps').show();
+      $('#computeFps').show();
       ui.readyShowResultComponents();
     } else {
       throw Error(`Unknown inputType ${inputType}`);
