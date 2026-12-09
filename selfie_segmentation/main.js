@@ -413,7 +413,6 @@ export async function main() {
       camWarmedUp = false;
       $('#fps').text('-- FPS');
       $('#computeFps').text('-- inference FPS');
-      p90WindowStart = performance.now();
       p90WindowTimes = [];
       showCameraMedian();
       showP90();
