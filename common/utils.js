@@ -8,7 +8,7 @@ export const isFloat16ArrayAvailable =
 
 export function weightsOrigin() {
   if (location.hostname.toLowerCase().indexOf('github.io') > -1) {
-    return 'https://d3i5xkfad89fac.cloudfront.net';
+    return 'https://webai.stream';
   } else {
     return '..';
   }
