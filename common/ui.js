@@ -2,6 +2,8 @@
 
 /* eslint max-len: ["error", {"code": 350}] */
 
+export {resetGraphDevices} from './graph_devices.js';
+
 export async function showProgressComponent(pm, pb, pi) {
   let p = '';
   let modelicon = ``;

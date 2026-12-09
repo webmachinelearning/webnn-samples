@@ -214,6 +214,7 @@ export async function main() {
       isModelChanged = false;
       console.log(`- Model ID: ${modelId} -`);
       // UI shows model loading progress
+      ui.resetGraphDevices();
       await ui.showProgressComponent('current', 'pending', 'pending');
       console.log('- Loading weights... ');
       const contextOptions = {deviceType};
