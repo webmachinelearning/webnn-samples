@@ -1,6 +1,7 @@
 import {NSNet2} from './nsnet2.js';
 import * as featurelib from './featurelib.js';
 import {getUrlParams, weightsOrigin} from '../common/utils.js';
+import {resetGraphDevices} from '../common/ui.js';
 
 export class Denoiser {
   constructor(batchSize, frames, sampleRate) {
@@ -26,6 +27,7 @@ export class Denoiser {
   }
 
   async prepare(deviceType) {
+    resetGraphDevices();
     return new Promise((resolve, reject) => {
       this.log(' - Loading weights... ');
       const start = performance.now();

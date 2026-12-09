@@ -1,4 +1,5 @@
 import { isWebNN } from "../utils.js";
+import { getGraphDevices } from "../graph_devices.js";
 
 const webnnlogo = () => {
   const nnlogo = `
@@ -574,8 +575,18 @@ const webnnbadge = () => {
                 <div class='webnn-status-true'><a href='https://www.w3.org/TR/webnn/#usecases'
                     title='W3C Web Neural Network API Use Cases'>Use Cases</a></div>
             </div>
+            <div class='webnnbadge mb-4' id='webnngraphdevices' style='display: none;'
+                title='Devices the browser selected to execute the compiled graph (MLGraph.devices).'>
+                <div class='webnn-title'>graph.devices</div>
+                <div class='webnn-status-true' id='webnngraphdeviceslist'></div>
+            </div>
         `;
   return nnbadge;
+};
+
+const renderGraphDevices = (devices) => {
+  $("#webnngraphdeviceslist").text(devices.join(", "));
+  $("#webnngraphdevices").toggle(devices.length > 0);
 };
 
 const footer = () => {
@@ -599,6 +610,10 @@ $(document).ready(async () => {
   $("#logosvg").html(webnnlogo());
   $("#badge").html(webnnbadge());
   $("#footer").html(footer());
+  renderGraphDevices(getGraphDevices());
+  window.addEventListener("webnn-graph-devices", (e) => {
+    renderGraphDevices(e.detail);
+  });
   if (await isWebNN()) {
     if ($("#backendBtns")) {
       // Disable WebNN NPU backend if failed to find a capable NPU adapter.

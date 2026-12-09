@@ -1,6 +1,6 @@
 import {samplesRepo} from './samples_repo.js';
 import * as utils from '../common/utils.js';
-import {addAlert} from '../common/ui.js';
+import {addAlert, resetGraphDevices} from '../common/ui.js';
 
 window.sizeOfShape = utils.sizeOfShape;
 
@@ -33,6 +33,7 @@ export async function main() {
   const runButton = document.getElementById('run');
   const logElement = document.getElementById('console-log');
   runButton.addEventListener('click', function() {
+    resetGraphDevices();
     executeCodeSnippet(logElement, codeEditor.getValue());
   });
 

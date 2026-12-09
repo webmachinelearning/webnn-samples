@@ -333,6 +333,7 @@ async function main() {
       console.log(
           `- Model: ${modelName} - ${layout} - ${dataType} - ${deviceType}`);
       // UI shows model loading progress
+      ui.resetGraphDevices();
       await ui.showProgressComponent('current', 'pending', 'pending');
       console.log('- Loading weights...');
       const contextOptions = {deviceType};

@@ -256,6 +256,7 @@ async function main() {
       isFirstTimeLoad = false;
       console.log(`- Model name: ${fdModelName}, Model layout: ${layout} -`);
       // UI shows model loading progress
+      ui.resetGraphDevices();
       await ui.showProgressComponent('current', 'pending', 'pending');
       console.log('- Loading weights... ');
       const contextOptions = {deviceType};

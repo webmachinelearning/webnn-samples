@@ -2,7 +2,7 @@
 import * as utils from '../common/utils.js';
 import {LeNet} from './lenet.js';
 import {Pen} from './pen.js';
-import {addAlert} from '../common/ui.js';
+import {addAlert, resetGraphDevices} from '../common/ui.js';
 
 const buildTimeElement = document.getElementById('buildTime');
 const inferenceTimeElement = document.getElementById('inferenceTime');
@@ -71,6 +71,7 @@ function getMedianValue(array) {
 
 async function main() {
   buildTimeElement.innerHTML = '';
+  resetGraphDevices();
   predictButton.setAttribute('disabled', true);
   clearInferenceResult();
   const [backend, deviceType] =

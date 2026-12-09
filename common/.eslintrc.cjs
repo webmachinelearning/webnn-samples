@@ -4,6 +4,7 @@ module.exports = {
     'BigInt64Array': 'readonly',
     'BigUint64Array': 'readonly',
     'Float16Array': 'readonly',
+    'MLGraphBuilder': 'writable',
     "globalThis": true,
     'tf': 'readonly',
   },
