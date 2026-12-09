@@ -117,7 +117,10 @@
           <div class='icdisplay'>
             <div class='col-lg-12 col-xs-12 text-center'>
               <div class='row mb-2 align-items-center justify-content-md-center'>
-                <span id='fps' class="badge badge-pill badge-success"></span>
+                <span id='fps' class="badge badge-pill badge-success mr-2"
+                  title="End-to-end frame rate: frames fully processed (input preprocessing, inference, background rendering) per second, updated about once per second."></span>
+                <span id='computeFps' class="badge badge-pill badge-info"
+                  title="Inference-only rate: 1000 / mean compute() time over the last ~1s. Excludes preprocessing and rendering, so it is higher than FPS."></span>
               </div>
               <div class='row'>
                 <div class='col bt-3 mb-3' style='display: flex;'>
@@ -131,21 +134,29 @@
       <div class='shoulddisplay col-sm' style='display: none;'>
         <div class='row mb-4 align-items-center justify-content-md-center'>
           <ul class="list-inline list-pipe text-center" style='font-size: 0.9rem;'>
-            <li class="list-inline-item">
+            <li class="list-inline-item"
+              title="Time to create the WebNN context, fetch the weights and construct the graph operands.">
               Load time: <span class='ir' id='loadTime'></span>
             </li>
-            <li class="list-inline-item">
+            <li class="list-inline-item"
+              title="Time to compile the constructed graph for the selected device.">
               Build time: <span class='ir' id='buildTime'></span>
             </li>
-            <li class="list-inline-item">
+            <li class="list-inline-item"
+              title="Time of the first compute() before measurement starts (after the model is built or the camera starts). Excluded from the other inference statistics.">
+              Warm-up time: <span class='ir' id='warmupTime'></span>
+            </li>
+            <li class="list-inline-item" id='computeItem'>
               <span id='computeLabel'></span>
               <span class='ir' id='computeTime'></span>
             </li>
-            <li class="list-inline-item" id='medianItem' style='display: none;'>
+            <li class="list-inline-item" id='medianItem' style='display: none;'
+              title="Median compute() time over the last completed 30s window.">
               <span id='medianLabel'></span>
               <span class='ir' id='medianTime'></span>
             </li>
-            <li class="list-inline-item" id='p90Item' style='display: none;'>
+            <li class="list-inline-item" id='p90Item' style='display: none;'
+              title="90th percentile of compute() time. In camera mode it covers the last completed 30s window; the number in parentheses is how many compute() calls that window contains.">
               <span id='p90Label'>P90 inference time:</span>
               <span class='ir' id='p90Time'></span>
             </li>

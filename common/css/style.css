@@ -693,7 +693,7 @@ a:hover {
   }
 }
 
-#fps {
+#fps, #computeFps {
   font-size: 0.9rem;
 }
 

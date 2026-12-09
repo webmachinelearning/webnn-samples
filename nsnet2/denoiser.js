@@ -39,15 +39,17 @@ export class Denoiser {
       this.nsnet.load(contextOptions, weightsUrl,
           this.batchSize, this.frames).then((outputOperand) => {
         const modelLoadTime = performance.now() - start;
-        this.log(`done in <span class='text-primary'>` +
-            `${modelLoadTime.toFixed(2)}</span> ms.`, true);
+        this.log(`done in <span class='text-primary' title="Load time: ` +
+            `create the WebNN context, fetch the weights and construct the ` +
+            `graph operands.">${modelLoadTime.toFixed(2)}</span> ms.`, true);
         this.log(' - Building... ');
         setTimeout(async () => {
           try {
             const start = performance.now();
             await this.nsnet.build(outputOperand);
             const modelBuildTime = performance.now() - start;
-            this.log(`done in <span class='text-primary'>` +
+            this.log(`done in <span class='text-primary' title="Build time: ` +
+                `compile the constructed graph for the selected device.">` +
                 `${modelBuildTime.toFixed(2)}</span> ms.`, true);
             this.log(' - Warming up iSTFT... ');
           } catch (error) {
@@ -60,8 +62,10 @@ export class Denoiser {
               const outSpec = tf.zeros([161, this.frames], 'complex64');
               const sigOut = featurelib.spec2sig(outSpec, this.cfg);
               const spec2SigWarmupTime = performance.now() - start;
-              this.log(`done in <span class='text-primary'>` +
-                  `${spec2SigWarmupTime.toFixed(2)}</span> ms.`, true);
+              this.log(`done in <span class='text-primary' title="Warm-up ` +
+                  `time of the tf.js iSTFT on zero input; not part of the ` +
+                  `WebNN model.">${spec2SigWarmupTime.toFixed(2)}</span> ms.`,
+              true);
               await sigOut.data();
               outSpec.dispose();
               sigOut.dispose();
@@ -157,16 +161,23 @@ export class Denoiser {
       this.log(
           `Denoising...  ` +
           `(${lastIteration ? 100 : Math.ceil(progress * 100)}%)<br>` +
-          ` - STFT compute time: <span class='text-primary'>` +
+          ` - <span title="Spectrogram and feature extraction (tf.js) for ` +
+          `the current chunk, before WebNN inference.">STFT compute ` +
+          `time</span>: <span class='text-primary'>` +
           `${calcFeatTime}</span> ms.<br>` +
-          ` - NSNet2 compute time: <span class='text-primary'>` +
-          `${computeTime}</span> ms.<br>` +
-          ` - iSTFT compute time: <span class='text-primary'>` +
+          ` - <span title="compute() time of the WebNN model for the ` +
+          `current chunk.">NSNet2 compute time</span>: ` +
+          `<span class='text-primary'>${computeTime}</span> ms.<br>` +
+          ` - <span title="Applying the gain mask and converting the ` +
+          `spectrum back to a waveform (tf.js) after WebNN inference.">` +
+          `iSTFT compute time</span>: <span class='text-primary'>` +
           `${spec2SigTime}</span> ms.`, true, false);
     }
     audioTensor.dispose();
     const processTime = (performance.now() - processStart).toFixed(2);
     this.log(`<b>Done.</b> Processed ${audioFrames} ` +
-        `frames in <span class='text-primary'>${processTime}</span> ms.`, true);
+        `frames in <span class='text-primary' title="Total time to denoise ` +
+        `the whole clip: preprocessing, inference and postprocessing of all ` +
+        `chunks.">${processTime}</span> ms.`, true);
   }
 }

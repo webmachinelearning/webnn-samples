@@ -150,17 +150,23 @@ async function denoise() {
     await log(
         DenoiseInfo, `Denoising...  ` +
         `(${Math.ceil((i + 1) / numInputs * 100)}%)<br>` +
-        ` - preProcessing time: <span class='text-primary'>` +
-        `${preProcessingTime}</span> ms.<br>` +
-        ` - RNNoise compute time: <span class='text-primary'>` +
-        `${executionTime}</span> ms.<br>` +
-        ` - postProcessing time: <span class='text-primary'>` +
-        `${postProcessingTime}</span> ms.`, true, false,
+        ` - <span title="Feature extraction on the current chunk, before ` +
+        `WebNN inference.">preProcessing time</span>: ` +
+        `<span class='text-primary'>${preProcessingTime}</span> ms.<br>` +
+        ` - <span title="compute() time of the WebNN model for the current ` +
+        `chunk.">RNNoise compute time</span>: ` +
+        `<span class='text-primary'>${executionTime}</span> ms.<br>` +
+        ` - <span title="Applying the model output to rebuild the audio ` +
+        `after WebNN inference.">postProcessing time</span>: ` +
+        `<span class='text-primary'>${postProcessingTime}</span> ms.`, true,
+        false,
     );
   }
   const processTime = (performance.now() - processStart).toFixed(2);
   log(DenoiseInfo, `<b>Done.</b> Processed ${numInputs * 100} ` +
-    `frames in <span class='text-primary'>${processTime}</span> ms.`, true);
+    `frames in <span class='text-primary' title="Total time to denoise ` +
+    `the whole clip: preprocessing, inference and postprocessing of all ` +
+    `chunks.">${processTime}</span> ms.`, true);
 
   // Send the denoised audio data for wav encoding.
   recorderWorker.postMessage({
@@ -222,14 +228,18 @@ export async function main() {
     const loadingTime = (performance.now() - start).toFixed(2);
     console.log(`loading elapsed time: ${loadingTime} ms`);
     await log(modelInfo,
-        `done in <span class='text-primary'>${loadingTime}</span> ms.`, true);
+        `done in <span class='text-primary' title="Load time: create the ` +
+        `WebNN context, fetch the weights and construct the graph ` +
+        `operands.">${loadingTime}</span> ms.`, true);
     await log(modelInfo, '- Building model...');
     start = performance.now();
     await rnnoise.build(outputOperand);
     const buildTime = (performance.now() - start).toFixed(2);
     console.log(`build elapsed time: ${buildTime} ms`);
     await log(modelInfo,
-        `done in <span class='text-primary'>${buildTime}</span> ms.`, true);
+        `done in <span class='text-primary' title="Build time: compile the ` +
+        `constructed graph for the selected device.">${buildTime}</span> ms.`,
+        true);
     await log(modelInfo, 'RNNoise is <b>ready</b>.');
     $('#choose-audio').attr('disabled', false);
   } catch (error) {
