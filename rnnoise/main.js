@@ -1,7 +1,7 @@
 import {Processer} from './processer.js';
 import {RNNoise} from './rnnoise.js';
 import * as utils from '../common/utils.js';
-import {addAlert} from '../common/ui.js';
+import {addAlert, resetGraphDevices} from '../common/ui.js';
 
 const batchSize = 1;
 const frames = 100; // Frames is fixed at 100
@@ -215,6 +215,7 @@ export async function main() {
         $('input[name="backend"]:checked').attr('id').split('_');
     console.log(`${backend} ${deviceType}`);
     modelInfo.innerHTML = '';
+    resetGraphDevices();
     await log(modelInfo, `Creating RNNoise with input shape ` +
       `[${batchSize} (batch_size) x 100 (frames) x 42].`, true);
     await log(modelInfo, '- Loading model...');

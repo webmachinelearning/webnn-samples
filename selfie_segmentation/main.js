@@ -337,6 +337,7 @@ export async function main() {
       modelChanged = false;
       isFirstTimeLoad = false;
       // UI shows model loading progress
+      ui.resetGraphDevices();
       await ui.showProgressComponent('current', 'pending', 'pending');
       let start = performance.now();
       netInstance =
