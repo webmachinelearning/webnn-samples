@@ -325,7 +325,7 @@ export function webNNNotSupportMessage() {
 }
 
 export function webNNNotSupportMessageHTML() {
-  return 'Your browser does not support WebNN. Please refer to <a href="https://github.com/webmachinelearning/webnn-samples/#webnn-installation-guides">WebNN Installation Guides</a> for more details.';
+  return 'Your browser does not support WebNN. Please refer to <a href="https://webnn.io/en/learn/get-started/installation">WebNN Installation Guides</a> for more details.';
 }
 
 // Derive from
