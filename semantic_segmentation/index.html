@@ -112,7 +112,8 @@
           <div class='icdisplay'>
             <div class='col-lg-12 col-xs-12 text-center'>
               <div class='col mb-3'>
-                <span id='fps' class="badge badge-pill badge-success"></span>
+                <span id='fps' class="badge badge-pill badge-success"
+                  title="Inference-only rate: 1000 / latest compute() time, updated every frame. Excludes preprocessing and rendering, so it is higher than the on-screen frame rate."></span>
               </div>
               <div class='col bt-3 mb-3' style='display: flex;'>
                 <canvas id='outputCanvas'></canvas>
@@ -124,13 +125,16 @@
       <div class='shoulddisplay col-sm' style='display: none; font-size: 0.9rem;'>
         <div class='row tc'>
           <ul class="list-inline list-pipe text-center">
-            <li class="list-inline-item">
+            <li class="list-inline-item"
+              title="Time to create the WebNN context, fetch the weights and construct the graph operands.">
               Load time: <span class='ir' id='loadTime'></span>
             </li>
-            <li class="list-inline-item">
+            <li class="list-inline-item"
+              title="Time to compile the constructed graph for the selected device.">
               Build time: <span class='ir' id='buildTime'></span>
             </li>
-            <li class="list-inline-item">
+            <li class="list-inline-item"
+              title="compute() time of the latest run, or the median over the measured runs after warm-up when labeled Median. Excludes preprocessing and rendering.">
               <span id='computeLabel'></span>
               <span class='ir' id='computeTime'></span>
             </li>
