@@ -132,6 +132,8 @@ export function buildBackgroundImageStage(
   };
 
   function updateBackgroundImage(backgroundImage) {
+    // May run from onload, after other stages changed the current program.
+    gl.useProgram(program);
     backgroundTexture = createTexture(
       gl,
       gl.RGBA8,

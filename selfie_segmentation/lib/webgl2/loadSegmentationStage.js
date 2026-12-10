@@ -6,7 +6,7 @@ import {
 } from '../helpers/webglHelper.js';
 
 export function buildLoadSegmentationStage(
-    gl, vertexShader, positionBuffer, texCoordBuffer, inputResolution, outputBuffer, outputTexture) {
+    gl, vertexShader, positionBuffer, texCoordBuffer, inputResolution, outputTexture) {
   const fragmentShaderSource = glsl`#version 300 es
 
     precision highp float;
@@ -58,7 +58,7 @@ export function buildLoadSegmentationStage(
   gl.useProgram(program);
   gl.uniform1i(inputLocation, 1);
 
-  const render = function() {
+  const render = function(segmentation) {
     gl.viewport(0, 0, segmentationWidth, segmentationHeight);
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE1);
@@ -72,7 +72,7 @@ export function buildLoadSegmentationStage(
       segmentationHeight,
       gl.RED,
       gl.FLOAT,
-      outputBuffer,
+      segmentation,
     );
     gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

@@ -7,7 +7,7 @@ export const isFloat16ArrayAvailable =
   typeof Float16Array !== 'undefined' && Float16Array.from;
 
 export function weightsOrigin() {
-  if (location.hostname.toLowerCase().indexOf('github.io') > -1) {
+  if (location.hostname.toLowerCase() === 'webmachinelearning.github.io') {
     return 'https://webai.stream';
   } else {
     return '..';

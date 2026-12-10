@@ -15,6 +15,7 @@ export class SelfieSegmentationGeneral {
     this.graph_ = null;
     this.inputTensor_ = null;
     this.outputTensor_ = null;
+    this.outputBuffer_ = null;
     this.outputShape_ = [1, 256, 256, 1];
     this.weightsUrl_ = `${weightsOrigin()}/test-data/models/selfie_segmentation/general`;
   }
@@ -149,6 +150,8 @@ export class SelfieSegmentationGeneral {
       shape: this.outputShape_,
       readable: true,
     });
+    this.outputBuffer_ =
+        new this.ArrayType_(this.outputShape_.reduce((a, b) => a * b));
 
     this.addB_ = this.builder_.constant(
         {dataType: this.dataType_, shape: [1, 1, 1, 1]},
@@ -499,7 +502,9 @@ export class SelfieSegmentationGeneral {
     const inputs = {input: this.inputTensor_};
     const outputs = {segment_back: this.outputTensor_};
     this.context_.dispatch(this.graph_, inputs, outputs);
-    const results = await this.context_.readTensor(this.outputTensor_);
-    return new this.ArrayType_(results);
+    // Reads into the same buffer every time, so the result is only valid until
+    // the next compute().
+    await this.context_.readTensor(this.outputTensor_, this.outputBuffer_);
+    return this.outputBuffer_;
   }
 }
