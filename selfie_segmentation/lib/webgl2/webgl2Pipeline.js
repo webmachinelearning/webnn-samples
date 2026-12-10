@@ -3,10 +3,11 @@ import {buildBackgroundBlurStage} from './backgroundBlurStage.js';
 import {buildBackgroundImageStage} from './backgroundImageStage.js';
 import {buildJointBilateralFilterStage} from './jointBilateralFilterStage.js';
 import {buildLoadSegmentationStage} from './loadSegmentationStage.js';
-import {buildResizingStage} from './resizingStage.js';
 
+// The canvas must already be sized to the source frame. Rebuild the pipeline
+// when the frame size, background or input resolution changes.
 export function buildWebGL2Pipeline(
-    sourcePlayback, backgroundImage, backgroundType, inputResolution, canvas, outputBuffer) {
+    backgroundImage, backgroundType, inputResolution, canvas) {
   const vertexShaderSource = glsl`#version 300 es
 
     in vec2 a_position;
@@ -20,7 +21,7 @@ export function buildWebGL2Pipeline(
     }
   `;
 
-  const {width: frameWidth, height: frameHeight} = sourcePlayback;
+  const {width: frameWidth, height: frameHeight} = canvas;
   const [segmentationWidth, segmentationHeight] = inputResolution;
 
   const gl = canvas.getContext('webgl2');
@@ -71,20 +72,12 @@ export function buildWebGL2Pipeline(
     frameHeight,
   );
 
-  const resizingStage = buildResizingStage(
-    gl,
-    vertexShader,
-    positionBuffer,
-    texCoordBuffer,
-    inputResolution,
-  );
   const loadSegmentationStage = buildLoadSegmentationStage(
     gl,
     vertexShader,
     positionBuffer,
     texCoordBuffer,
     inputResolution,
-    outputBuffer,
     segmentationTexture,
   );
   const jointBilateralFilterStage = buildJointBilateralFilterStage(
@@ -116,7 +109,7 @@ export function buildWebGL2Pipeline(
           canvas,
         );
 
-  const render = async function() {
+  const render = async function(sourcePlayback, segmentation) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -136,9 +129,7 @@ export function buildWebGL2Pipeline(
 
     gl.bindVertexArray(vertexArray);
 
-    resizingStage.render();
-
-    loadSegmentationStage.render();
+    loadSegmentationStage.render(segmentation);
     jointBilateralFilterStage.render();
     backgroundStage.render();
   };
@@ -169,7 +160,6 @@ export function buildWebGL2Pipeline(
     backgroundStage.cleanUp();
     jointBilateralFilterStage.cleanUp();
     loadSegmentationStage.cleanUp();
-    resizingStage.cleanUp();
 
     gl.deleteTexture(personMaskTexture);
     gl.deleteTexture(segmentationTexture);

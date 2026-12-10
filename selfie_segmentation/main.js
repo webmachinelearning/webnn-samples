@@ -28,6 +28,15 @@ const P90_WINDOW_MS = 30000;
 let p90WindowStart = 0;
 let p90WindowTimes = [];
 let outputBuffer;
+let float32Output = null;
+let pipeline = null;
+let pipelineKey = '';
+// Reused across camera frames to avoid per-frame allocations.
+let frameCanvas = null;
+let frameContext = null;
+let inputCanvas = null;
+let inputContext = null;
+let camInputBuffer = null;
 let modelChanged = false;
 let backgroundImageSource = document.getElementById('00-img');
 let backgroundType = 'image'; // 'none', 'blur', 'image'
@@ -39,6 +48,14 @@ const inputOptions = {
   std: [127.5, 127.5, 127.5],
   scaledFlag: false,
   inputResolution: [256, 144],
+};
+
+const postProcessingConfig = {
+  smoothSegmentationMask: true,
+  jointBilateralFilter: {sigmaSpace: 1, sigmaColor: 0.1},
+  coverage: [0.5, 0.75],
+  lightWrapping: 0.3,
+  blendMode: 'screen',
 };
 
 const disabledSelectors = ['#tabs > li', '.btn'];
@@ -176,8 +193,8 @@ $('#gallery .gallery-item').click(async (e) => {
   } else {
     backgroundType = 'image';
   }
-  const srcElement = inputType == 'image' ? imgElement : camElement;
-  await drawOutput(outputBuffer, srcElement);
+  // In camera mode the next frame picks up the new background.
+  if (inputType === 'image') await drawOutput(outputBuffer, imgElement);
 });
 
 /**
@@ -191,11 +208,7 @@ async function renderCamStream() {
     rafReq = requestAnimationFrame(renderCamStream);
     return;
   }
-  const inputCanvas = utils.getVideoFrame(camElement);
-  let inputBuffer = utils.getInputTensor(camElement, inputOptions);
-  if (dataType == 'float16') {
-    inputBuffer = Float16Array.from(inputBuffer);
-  }
+  const inputBuffer = getCameraInputTensor();
 
   if (!camWarmedUp) {
     const warmupStart = performance.now();
@@ -212,11 +225,9 @@ async function renderCamStream() {
   }
 
   const start = performance.now();
-  outputBuffer = await netInstance.compute(inputBuffer);
-  if (dataType == 'float16') {
-    outputBuffer = Float32Array.from(outputBuffer);
-  }
+  const results = await netInstance.compute(inputBuffer);
   computeTime = performance.now() - start;
+  outputBuffer = toFloat32(results);
   console.log(`  done in ${computeTime.toFixed(2)} ms.`);
 
   showPerfResult();
@@ -232,7 +243,7 @@ async function renderCamStream() {
     p90WindowTimes = [];
     p90WindowStart = performance.now();
   }
-  await drawOutput(outputBuffer, inputCanvas);
+  await drawOutput(outputBuffer, frameCanvas);
   fpsFrames++;
   fpsComputeSum += computeTime;
   const elapsed = performance.now() - fpsWindowStart;
@@ -247,26 +258,87 @@ async function renderCamStream() {
   rafReq = requestAnimationFrame(renderCamStream);
 }
 
+/**
+ * Snapshots the current video frame into frameCanvas, so that the frame that
+ * gets rendered is the one that was segmented, and converts it to the model
+ * input. Same as utils.getInputTensor() with the inputOptions used here, but
+ * reuses the canvases and the output array across frames.
+ * @return {!Float32Array|!Float16Array}
+ */
+function getCameraInputTensor() {
+  const {videoWidth, videoHeight} = camElement;
+  if (!frameCanvas) {
+    frameCanvas = document.createElement('canvas');
+    frameContext = frameCanvas.getContext('2d');
+    inputCanvas = document.createElement('canvas');
+    inputContext = inputCanvas.getContext('2d', {willReadFrequently: true});
+  }
+  if (frameCanvas.width !== videoWidth || frameCanvas.height !== videoHeight) {
+    frameCanvas.width = videoWidth;
+    frameCanvas.height = videoHeight;
+  }
+  frameContext.drawImage(camElement, 0, 0, videoWidth, videoHeight);
+
+  const [width, height] = inputOptions.inputResolution;
+  if (inputCanvas.width !== width || inputCanvas.height !== height) {
+    inputCanvas.width = width;
+    inputCanvas.height = height;
+  }
+  inputContext.drawImage(frameCanvas, 0, 0, width, height);
+  const pixels = inputContext.getImageData(0, 0, width, height).data;
+
+  const channels = 3;
+  const pixelCount = width * height;
+  const ArrayType = dataType === 'float16' ? Float16Array : Float32Array;
+  if (!(camInputBuffer instanceof ArrayType) ||
+      camInputBuffer.length !== pixelCount * channels) {
+    camInputBuffer = new ArrayType(pixelCount * channels);
+  }
+  const {mean, std} = inputOptions;
+  const nchw = inputOptions.inputLayout === 'nchw';
+  for (let i = 0; i < pixelCount; ++i) {
+    for (let c = 0; c < channels; ++c) {
+      camInputBuffer[nchw ? c * pixelCount + i : i * channels + c] =
+          (pixels[i * 4 + c] - mean[c]) / std[c];
+    }
+  }
+  return camInputBuffer;
+}
+
+/**
+ * compute() returns a buffer it overwrites on the next call; fp16 results are
+ * converted into a reused Float32Array, as WebGL uploads the mask as floats.
+ * @param {!Float32Array|!Float16Array} results
+ * @return {!Float32Array}
+ */
+function toFloat32(results) {
+  if (results instanceof Float32Array) return results;
+  if (!float32Output || float32Output.length !== results.length) {
+    float32Output = new Float32Array(results.length);
+  }
+  float32Output.set(results);
+  return float32Output;
+}
+
 async function drawOutput(outputBuffer, srcElement) {
-  outputCanvas.width = srcElement.width;
-  outputCanvas.height = srcElement.height;
-  const pipeline = buildWebGL2Pipeline(
-      srcElement,
-      backgroundImageSource,
-      backgroundType,
-      inputOptions.inputResolution,
-      outputCanvas,
-      outputBuffer,
-  );
-  const postProcessingConfig = {
-    smoothSegmentationMask: true,
-    jointBilateralFilter: {sigmaSpace: 1, sigmaColor: 0.1},
-    coverage: [0.5, 0.75],
-    lightWrapping: 0.3,
-    blendMode: 'screen',
-  };
-  pipeline.updatePostProcessingConfig(postProcessingConfig);
-  await pipeline.render();
+  const {width, height} = srcElement;
+  const key = [width, height, backgroundType, backgroundImageSource.id,
+    ...inputOptions.inputResolution].join();
+  if (!pipeline || key !== pipelineKey) {
+    if (pipeline) pipeline.cleanUp();
+    // Resizing clears the canvas, so only do it when rebuilding.
+    outputCanvas.width = width;
+    outputCanvas.height = height;
+    pipeline = buildWebGL2Pipeline(
+        backgroundImageSource,
+        backgroundType,
+        inputOptions.inputResolution,
+        outputCanvas,
+    );
+    pipeline.updatePostProcessingConfig(postProcessingConfig);
+    pipelineKey = key;
+  }
+  await pipeline.render(srcElement, outputBuffer);
 }
 
 function showPerfResult(medianComputeTime = undefined) {
@@ -375,13 +447,12 @@ export async function main() {
 
       // Do warm up
       const warmupStart = performance.now();
-      outputBuffer = await netInstance.compute(inputBuffer);
+      const results = await netInstance.compute(inputBuffer);
       warmupTime = performance.now() - warmupStart;
       console.log(`  warm-up time: ${warmupTime.toFixed(2)} ms`);
       $('#warmupTime').html(`${warmupTime.toFixed(2)} ms`);
-      if (dataType == 'float16') {
-        outputBuffer = Float32Array.from(outputBuffer);
-      }
+      // Copy, since the runs below overwrite the buffer compute() returned.
+      outputBuffer = Float32Array.from(results);
       for (let i = 0; i < numRuns; i++) {
         const start = performance.now();
         await netInstance.compute(inputBuffer);
