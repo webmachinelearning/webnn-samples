@@ -94,11 +94,11 @@ async function main() {
   drawNextDigitFromMnist();
   const weightUrl = utils.weightsOrigin() +
     '/test-data/models/lenet_nchw/weights/lenet.bin';
-  const layout = deviceType === 'cpu' ? 'nhwc' : 'nchw';
-  lenet = new LeNet(weightUrl, layout, dataType);
   const [localNumRuns, powerPreference] = utils.getUrlParams();
   numRuns = localNumRuns;
   try {
+    const layout = await utils.getDefaultLayout(deviceType);
+    lenet = new LeNet(weightUrl, layout, dataType);
     const contextOptions = {deviceType};
     if (powerPreference) {
       contextOptions['powerPreference'] = powerPreference;
